@@ -1,0 +1,19 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "KayaknyaBengkel (mock)",
+      "request": "launch",
+      "type": "dart"
+    },
+    {
+      "name": "KayaknyaBengkel (Laravel)",
+      "request": "launch",
+      "type": "dart",
+      "args": [
+        "--dart-define=USE_MOCK=false",
+        "--dart-define=API_BASE_URL=https://kayaknyabengkel-production.up.railway.app/api/v1"
+      ]
+    }
+  ]
+}

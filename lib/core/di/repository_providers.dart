@@ -20,6 +20,11 @@ import '../mock/mock_report.dart';
 import '../mock/mock_slots.dart';
 import '../mock/mock_staff.dart';
 import '../network/dio_client.dart';
+import '../../features/vehicle/domain/api_vehicle_repository.dart';
+import '../../features/catalog/data/api_catalog_repository.dart';
+import '../../features/slot/data/api_slot_repository.dart';
+import '../../features/booking/data/api_booking_repository.dart';
+
 
 /// SATU-SATUNYA tempat memilih sumber data.
 /// Repository yang sudah punya versi API memilih lewat [Env.useMock].
@@ -46,21 +51,25 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
   return ApiAuthRepository(ref.watch(apiClientProvider));
 });
 
-final vehicleRepositoryProvider = Provider<VehicleRepository>(
-  (ref) => ref.watch(mockBackendProvider),
-);
+final vehicleRepositoryProvider = Provider<VehicleRepository>((ref) {
+  if (Env.useMock) return ref.watch(mockBackendProvider);
+  return ApiVehicleRepository(ref.watch(apiClientProvider));
+});
 
-final catalogRepositoryProvider = Provider<CatalogRepository>(
-  (ref) => ref.watch(mockBackendProvider),
-);
+final catalogRepositoryProvider = Provider<CatalogRepository>((ref) {
+  if (Env.useMock) return ref.watch(mockBackendProvider);
+  return ApiCatalogRepository(ref.watch(apiClientProvider));
+});
 
-final slotRepositoryProvider = Provider<SlotRepository>(
-  (ref) => ref.watch(mockBackendProvider),
-);
+final slotRepositoryProvider = Provider<SlotRepository>((ref) {
+  if (Env.useMock) return ref.watch(mockBackendProvider);
+  return ApiSlotRepository(ref.watch(apiClientProvider));
+});
 
-final bookingRepositoryProvider = Provider<BookingRepository>(
-  (ref) => ref.watch(mockBackendProvider),
-);
+final bookingRepositoryProvider = Provider<BookingRepository>((ref) {
+  if (Env.useMock) return ref.watch(mockBackendProvider);
+  return ApiBookingRepository(ref.watch(apiClientProvider));
+});
 
 final historyRepositoryProvider = Provider<HistoryRepository>(
   (ref) => ref.watch(mockHistoryProvider),

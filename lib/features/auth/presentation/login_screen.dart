@@ -176,11 +176,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   if (kDebugMode) ...[
                     const SizedBox(height: 4),
                     const Text(
-                      'Mode uji (hanya tampil saat debug)\n'
-                      'Pelanggan: 081234567890\n'
-                      'Admin: admin@kayaknya.test\n'
-                      'Mekanik: mekanik@kayaknya.test\n'
-                      'Password: rahasia123',
+                      'Pelanggan: 081200000004\n'
+                      'Admin: 081200000001\n'
+                      'Mekanik: 081200000002\n'
+                      'Password: KayaknyaBengkel',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: AppColors.textMuted,
