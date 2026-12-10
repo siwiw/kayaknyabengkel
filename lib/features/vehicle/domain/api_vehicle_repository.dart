@@ -1,5 +1,6 @@
 import '../../../core/network/dio_client.dart';
 import '../../../core/network/json_utils.dart';
+import '../../../core/network/paging.dart';
 import '../domain/vehicle.dart';
 import '../domain/vehicle_input.dart';
 import '../domain/vehicle_repository.dart';
@@ -12,9 +13,8 @@ class ApiVehicleRepository implements VehicleRepository {
 
   @override
   Future<List<Vehicle>> getVehicles() async {
-    final body = await _api.get('/vehicles');
-    final data = unwrapData(body) as List;
-    return data.map((e) => Vehicle.fromJson(asJsonMap(e))).toList();
+    final items = await getAllPages(_api, '/vehicles');
+    return [for (final j in items) Vehicle.fromJson(j)];
   }
 
   @override

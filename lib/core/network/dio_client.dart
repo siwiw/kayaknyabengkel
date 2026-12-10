@@ -62,7 +62,11 @@ class ApiClient {
   Future<dynamic> _run(Future<Response<dynamic>> Function() call) async {
     try {
       final response = await call();
-      return response.data;
+
+      print('REQUEST URL: ${response.requestOptions.uri}');
+      print('RESPONSE DATA: ${response.data}');
+
+return response.data;
     } on DioException catch (e) {
       throw mapDioError(e);
     }

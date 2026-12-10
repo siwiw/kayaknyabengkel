@@ -1,10 +1,13 @@
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/repository_providers.dart';
 import '../../catalog/domain/service_type.dart';
 import '../../slot/domain/slot.dart';
 import '../../vehicle/domain/vehicle.dart';
+import '../../../core/network/auto_refresh.dart'; 
 import '../domain/booking.dart';
+import 'staff_providers.dart';
 
 final vehiclesProvider = FutureProvider.autoDispose<List<Vehicle>>(
   (ref) => ref.watch(vehicleRepositoryProvider).getVehicles(),
@@ -23,19 +26,18 @@ final slotsProvider =
       .getSlots(date: query.date, serviceId: query.serviceId),
 );
 
-/// Daftar booking milik pelanggan (E12), terbaru di atas.
+/// Daftar booking milik pelanggan.
 final myBookingsProvider = FutureProvider.autoDispose<List<Booking>>(
-  (ref) => ref.watch(bookingRepositoryProvider).getMyBookings(),
+  (ref) { autoRefresh(ref); return ref.watch(bookingRepositoryProvider).getMyBookings(); },
 );
 
-/// Detail satu booking berdasarkan id.
+/// Detail satu booking berdasarkan ID.
 final bookingDetailProvider =
     FutureProvider.autoDispose.family<Booking, int>(
-  (ref, id) => ref.watch(bookingRepositoryProvider).getBooking(id),
+  (ref, id) { autoRefresh(ref); return ref.watch(bookingRepositoryProvider).getBooking(id); },
 );
 
-/// Status pembuatan booking: null = belum ada, data = booking baru,
-/// loading = sedang dikirim, error = AppException.
+/// Status pembuatan booking.
 class CreateBookingNotifier extends AsyncNotifier<Booking?> {
   @override
   Future<Booking?> build() async => null;
@@ -47,6 +49,7 @@ class CreateBookingNotifier extends AsyncNotifier<Booking?> {
     String? customerNote,
   }) async {
     state = const AsyncLoading();
+
     state = await AsyncValue.guard<Booking?>(
       () => ref.read(bookingRepositoryProvider).createBooking(
             vehicleId: vehicleId,
@@ -55,8 +58,11 @@ class CreateBookingNotifier extends AsyncNotifier<Booking?> {
             customerNote: customerNote,
           ),
     );
-    // Booking baru harus muncul di Beranda dan daftar booking.
-    if (state.value != null) ref.invalidate(myBookingsProvider);
+
+    if (state.value != null) {
+      ref.invalidate(myBookingsProvider);
+      ref.invalidate(slotsProvider);
+    }
   }
 
   void reset() => state = const AsyncData(null);
@@ -67,19 +73,26 @@ final createBookingProvider =
   CreateBookingNotifier.new,
 );
 
-/// Status pembatalan booking (E14).
+/// Status pembatalan booking.
 class CancelBookingNotifier extends AsyncNotifier<Booking?> {
   @override
   Future<Booking?> build() async => null;
 
   Future<void> cancel(int id, {String? reason}) async {
     state = const AsyncLoading();
+
     state = await AsyncValue.guard<Booking?>(
-      () => ref.read(bookingRepositoryProvider).cancelBooking(id, reason: reason),
+      () => ref.read(bookingRepositoryProvider).cancelBooking(
+            id,
+            reason: reason,
+          ),
     );
-    // Berhasil atau ditolak (409), data di layar perlu dimuat ulang.
-    ref.invalidate(myBookingsProvider);
-    ref.invalidate(bookingDetailProvider(id));
+
+    if (state.value != null) {
+      ref.invalidate(myBookingsProvider);
+      ref.invalidate(bookingDetailProvider(id));
+      ref.invalidate(slotsProvider);
+    }
   }
 
   void reset() => state = const AsyncData(null);

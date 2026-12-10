@@ -7,8 +7,7 @@ class AuthSession {
   final String token;
   final AppUser user;
 
-  /// Bentuk JSON ini tebakan terbaik dari dokumen ("token login dan data
-  /// pengguna"). Sesuaikan setelah ada contoh respons E02 yang asli.
+/// Membaca token dan data pengguna dari respons login E02.
   factory AuthSession.fromJson(Map<String, dynamic> json) => AuthSession(
         token: json['token'] as String,
         user: AppUser.fromJson(json['user'] as Map<String, dynamic>),

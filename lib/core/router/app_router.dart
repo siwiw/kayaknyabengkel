@@ -31,7 +31,7 @@ const _pelangganTabs = [
 ];
 
 const _adminTabs = [
-  NavTab('/admin/hari-ini', 'Hari Ini', Icons.today_outlined),
+  NavTab('/admin/hari-ini', 'Booking', Icons.event_available_outlined),
   NavTab('/admin/slot', 'Slot', Icons.schedule_outlined),
   NavTab('/admin/rekap', 'Rekap', Icons.assessment_outlined),
   NavTab('/admin/profil', 'Profil', Icons.person_outline),

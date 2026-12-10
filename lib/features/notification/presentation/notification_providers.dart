@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/di/repository_providers.dart';
+import '../../../core/network/auto_refresh.dart'; 
 import '../domain/app_notification.dart';
 
 /// Daftar notifikasi pelanggan, terbaru di atas.
 final notificationsProvider = FutureProvider.autoDispose<List<AppNotification>>(
-  (ref) => ref.watch(notificationRepositoryProvider).getNotifications(),
+  (ref) { autoRefresh(ref); return ref.watch(notificationRepositoryProvider).getNotifications(); },
 );
 
 /// Status aksi menandai dibaca. Error = AppException.

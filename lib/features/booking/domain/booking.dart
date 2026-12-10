@@ -23,6 +23,9 @@ class Booking {
     this.serviceType,
     this.slot,
     this.statusLogs = const [],
+    this.customerName,
+    this.customerPhone,
+    this.mechanicName,
   });
 
   final int id;
@@ -49,6 +52,13 @@ class Booking {
   /// pada GET /bookings/{id}.
   final List<BookingStatusLog> statusLogs;
 
+  /// Hanya untuk admin dan mekanik. Nomor HP pelanggan hanya untuk admin.
+  final String? customerName;
+  final String? customerPhone;
+
+  /// Null sampai ada mekanik yang menangani.
+  final String? mechanicName;
+
   Booking copyWith({
     BookingStatus? status,
     String? cancelReason,
@@ -72,6 +82,9 @@ class Booking {
       serviceType: serviceType,
       slot: slot ?? this.slot,
       statusLogs: statusLogs ?? this.statusLogs,
+      customerName: customerName,
+      customerPhone: customerPhone,
+      mechanicName: mechanicName,
     );
   }
 
@@ -81,6 +94,9 @@ class Booking {
     final s = json['service'] ?? json['service_type'];
     final sl = json['slot'];
     final logs = json['status_logs'];
+    final c = json['customer'];
+    final m = json['mechanic'];
+
     final vehicle = v is Map ? Vehicle.fromJson(asJsonMap(v)) : null;
     final service = s is Map ? ServiceType.fromJson(asJsonMap(s)) : null;
     final slot = sl is Map ? Slot.fromJson(asJsonMap(sl)) : null;
@@ -89,11 +105,13 @@ class Booking {
       id: asInt(json['id']),
       code: json['code'] as String,
       status: BookingStatus.fromApi(json['status'] as String),
-      userId: asIntOrNull(json['user_id']),
+      userId: asIntOrNull(json['user_id']) ??
+          (c is Map ? asIntOrNull(c['id']) : null),
       vehicleId: asIntOrNull(json['vehicle_id']) ?? vehicle?.id,
       serviceTypeId: asIntOrNull(json['service_type_id']) ?? service?.id,
       slotId: asIntOrNull(json['slot_id']) ?? slot?.id,
-      mechanicId: asIntOrNull(json['mechanic_id']),
+      mechanicId: asIntOrNull(json['mechanic_id']) ??
+          (m is Map ? asIntOrNull(m['id']) : null),
       customerNote: json['customer_note'] as String?,
       odometerKm: asIntOrNull(json['odometer_km']),
       cancelReason: json['cancel_reason'] as String?,
@@ -107,6 +125,9 @@ class Booking {
                 if (l is Map) BookingStatusLog.fromJson(asJsonMap(l)),
             ]
           : const [],
+      customerName: c is Map ? c['name'] as String? : null,
+      customerPhone: c is Map ? c['phone'] as String? : null,
+      mechanicName: m is Map ? m['name'] as String? : null,
     );
   }
 }

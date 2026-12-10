@@ -18,8 +18,8 @@ import 'staff_providers.dart';
 
 enum _AdminFilter { action, working, history, all }
 
-/// Tab Hari Ini admin (L6): semua booking hari ini, tombol Terima,
-/// Batalkan, dan semua transisi status (E13, E14, E15).
+/// Menu Booking admin (L6): booking pada tanggal yang dipilih, dengan tombol
+/// Terima, Batalkan, dan semua transisi status (E13, E14, E15).
 class AdminTodayScreen extends ConsumerStatefulWidget {
   const AdminTodayScreen({super.key});
 
@@ -29,6 +29,11 @@ class AdminTodayScreen extends ConsumerStatefulWidget {
 
 class _AdminTodayScreenState extends ConsumerState<AdminTodayScreen> {
   _AdminFilter _filter = _AdminFilter.action;
+
+  static DateTime _today() {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day);
+  }
 
   /// Yang hanya admin boleh tangani: menerima booking, konfirmasi tambahan
   /// pekerjaan ke pelanggan, dan menyerahkan kendaraan.
@@ -96,11 +101,31 @@ class _AdminTodayScreenState extends ConsumerState<AdminTodayScreen> {
       if (siap > 0) '$siap siap diambil',
       if (riwayat > 0) '$riwayat riwayat',
     ];
-    return parts.isEmpty ? 'Belum ada booking hari ini.' : parts.join(' • ');
+    return parts.isEmpty ? 'Belum ada booking.' : parts.join(' • ');
+  }
+
+  Future<void> _pickDate(DateTime current) async {
+    final today = _today();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current,
+      firstDate: today.subtract(const Duration(days: 365)),
+      lastDate: today.add(const Duration(days: 365)),
+    );
+    if (picked != null) {
+      ref.read(staffDateProvider.notifier).setDate(picked);
+    }
   }
 
   Future<void> _change(Booking b, BookingStatus next) async {
-    int? km; final note = next == BookingStatus.menungguPersetujuan ? await askWorkNote(context) : null; if (next == BookingStatus.menungguPersetujuan && note == null) return; if (!mounted) return;
+    String? note;
+    if (next == BookingStatus.menungguPersetujuan) {
+      note = await askWorkNote(context);
+      if (note == null) return; // dibatalkan
+      if (!mounted) return;
+    }
+
+    int? km;
     if (next == BookingStatus.selesai) {
       final result = await showDialog<({int? km})>(
         context: context,
@@ -110,6 +135,7 @@ class _AdminTodayScreenState extends ConsumerState<AdminTodayScreen> {
       km = result.km;
     }
     if (!mounted) return;
+
     await ref
         .read(updateStatusProvider.notifier)
         .changeStatus(b.id, next, odometerKm: km, note: note);
@@ -125,6 +151,57 @@ class _AdminTodayScreenState extends ConsumerState<AdminTodayScreen> {
     await ref
         .read(updateStatusProvider.notifier)
         .cancelBooking(b.id, reason: result.reason);
+  }
+
+  Widget _dateBar(DateTime date) {
+    final today = _today();
+    final first = today.subtract(const Duration(days: 365));
+    final last = today.add(const Duration(days: 365));
+    final notifier = ref.read(staffDateProvider.notifier);
+    final label = DateFormat('EEEE, d MMM yyyy', 'id_ID').format(date);
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            IconButton(
+              tooltip: 'Hari sebelumnya',
+              onPressed: date.isAfter(first)
+                  ? () => notifier
+                      .setDate(DateTime(date.year, date.month, date.day - 1))
+                  : null,
+              icon: const Icon(Icons.chevron_left),
+            ),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _pickDate(date),
+                icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                label: Text(label),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(44),
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Hari berikutnya',
+              onPressed: date.isBefore(last)
+                  ? () => notifier
+                      .setDate(DateTime(date.year, date.month, date.day + 1))
+                  : null,
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ],
+        ),
+        if (date != today)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () => notifier.setDate(today),
+              child: const Text('Kembali ke hari ini'),
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _actions(Booking b, bool busy) {
@@ -183,6 +260,8 @@ class _AdminTodayScreenState extends ConsumerState<AdminTodayScreen> {
     final plate = vehicle?.plateNumber ?? '-';
     final note = b.customerNote;
     final past = _isPastSchedule(b);
+    final customer = b.customerName;
+    final phone = b.customerPhone;
 
     return InfoCard(
       onTap: () => context.push('/admin/booking/${b.id}'),
@@ -227,6 +306,15 @@ class _AdminTodayScreenState extends ConsumerState<AdminTodayScreen> {
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
           ),
           Text('$plate • ${b.serviceType?.name ?? 'Servis'}'),
+          if (customer != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              phone == null || phone.isEmpty
+                  ? 'Pelanggan: $customer'
+                  : 'Pelanggan: $customer • $phone',
+              style: const TextStyle(color: AppColors.textMuted),
+            ),
+          ],
           if (note != null && note.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
@@ -278,12 +366,15 @@ class _AdminTodayScreenState extends ConsumerState<AdminTodayScreen> {
     );
   }
 
-  String _emptyText() => switch (_filter) {
-        _AdminFilter.action => 'Semua booking sudah ditangani.',
-        _AdminFilter.working => 'Tidak ada booking yang sedang diproses.',
-        _AdminFilter.history => 'Belum ada riwayat hari ini.',
-        _AdminFilter.all => 'Belum ada booking hari ini.',
-      };
+  String _emptyText(bool noBookingAtAll) {
+    if (noBookingAtAll) return 'Belum ada booking pada tanggal ini.';
+    return switch (_filter) {
+      _AdminFilter.action => 'Semua booking pada tanggal ini sudah ditangani.',
+      _AdminFilter.working => 'Tidak ada booking yang sedang diproses.',
+      _AdminFilter.history => 'Belum ada riwayat pada tanggal ini.',
+      _AdminFilter.all => 'Belum ada booking pada tanggal ini.',
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -304,106 +395,114 @@ class _AdminTodayScreenState extends ConsumerState<AdminTodayScreen> {
       }
     });
 
-    final async = ref.watch(staffTodayProvider);
+    final date = ref.watch(staffDateProvider);
+    final async = ref.watch(adminBookingsProvider(date));
     final busy = ref.watch(updateStatusProvider).isLoading;
-    final todayText =
-        DateFormat('EEEE, d MMM yyyy', 'id_ID').format(DateTime.now());
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Booking Hari Ini')),
-      body: async.when(
-        skipLoadingOnReload: true,
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, s) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: ErrorView(
-              message: errorMessage(e),
-              onRetry: () => ref.invalidate(staffTodayProvider),
-            ),
+      appBar: AppBar(title: const Text('Booking')),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: _dateBar(date),
           ),
-        ),
-        data: (all) {
-          final needs = all.where(_needsAction).toList()..sort(_byTime);
-          final working = all.where(_isWorking).toList()..sort(_byTime);
-          final history = all.where(_isHistory).toList()..sort(_byTime);
-          final pastCount = all.where(_isPastSchedule).length;
-
-          final shown = switch (_filter) {
-            _AdminFilter.action => needs,
-            _AdminFilter.working => working,
-            _AdminFilter.history => history,
-            _AdminFilter.all => [...needs, ...working, ...history],
-          };
-
-          return RefreshIndicator(
-            onRefresh: () async {
-              ref.invalidate(staffTodayProvider);
-              await ref.read(staffTodayProvider.future);
-            },
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-              children: [
-                Text(
-                  todayText,
-                  style: const TextStyle(color: AppColors.textMuted),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${all.length} booking',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
+          Expanded(
+            child: async.when(
+              skipLoadingOnReload: true,
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (e, s) => Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: ErrorView(
+                    message: errorMessage(e),
+                    onRetry: () => ref.invalidate(adminBookingsProvider(date)),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  _summary(all),
-                  style: const TextStyle(color: AppColors.textMuted),
-                ),
-                if (pastCount > 0) ...[
-                  const SizedBox(height: 6),
-                  Row(
+              ),
+              data: (all) {
+                final needs = all.where(_needsAction).toList()..sort(_byTime);
+                final working = all.where(_isWorking).toList()..sort(_byTime);
+                final history = all.where(_isHistory).toList()..sort(_byTime);
+                final pastCount = all.where(_isPastSchedule).length;
+
+                final shown = switch (_filter) {
+                  _AdminFilter.action => needs,
+                  _AdminFilter.working => working,
+                  _AdminFilter.history => history,
+                  _AdminFilter.all => [...needs, ...working, ...history],
+                };
+
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    ref.invalidate(adminBookingsProvider(date));
+                    await ref.read(adminBookingsProvider(date).future);
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                     children: [
-                      const Icon(
-                        Icons.warning_amber_rounded,
-                        size: 18,
-                        color: AppColors.danger,
-                      ),
-                      const SizedBox(width: 6),
                       Text(
-                        '$pastCount booking lewat jadwal belum diterima',
+                        '${all.length} booking',
                         style: const TextStyle(
-                          color: AppColors.danger,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 14),
-                _filterChips(all),
-                const SizedBox(height: 14),
-                if (shown.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Center(
-                      child: Text(
-                        _emptyText(),
+                      const SizedBox(height: 4),
+                      Text(
+                        _summary(all),
                         style: const TextStyle(color: AppColors.textMuted),
                       ),
-                    ),
-                  )
-                else
-                  for (final b in shown) ...[
-                    _card(b, busy),
-                    const SizedBox(height: 12),
-                  ],
-              ],
+                      if (pastCount > 0) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.warning_amber_rounded,
+                              size: 18,
+                              color: AppColors.danger,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '$pastCount booking lewat jadwal belum diterima',
+                                style: const TextStyle(
+                                  color: AppColors.danger,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      _filterChips(all),
+                      const SizedBox(height: 14),
+                      if (shown.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 48),
+                          child: Center(
+                            child: Text(
+                              _emptyText(all.isEmpty),
+                              textAlign: TextAlign.center,
+                              style:
+                                  const TextStyle(color: AppColors.textMuted),
+                            ),
+                          ),
+                        )
+                      else
+                        for (final b in shown) ...[
+                          _card(b, busy),
+                          const SizedBox(height: 12),
+                        ],
+                    ],
+                  ),
+                );
+              },
             ),
-          );
-        },
+          ),
+        ],
       ),
     );
   }
@@ -497,6 +596,7 @@ class _CancelDialogState extends State<_CancelDialog> {
           TextField(
             controller: _controller,
             maxLines: 2,
+            maxLength: 255,
             decoration: const InputDecoration(
               hintText: 'Alasan (opsional)',
             ),

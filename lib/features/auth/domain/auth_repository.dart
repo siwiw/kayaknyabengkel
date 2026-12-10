@@ -7,9 +7,10 @@ abstract class AuthRepository {
   /// atau nomor HP dan email sudah terdaftar.
   Future<AppUser> register(RegisterInput input);
 
-  /// E02. [identifier] = nomor HP atau email. Melempar AppException:
-  /// unauthorized (401) bila akun atau password salah, tooManyRequests
-  /// (429) bila terlalu banyak percobaan.
+/// E02. [identifier] = nomor HP atau email.
+/// Melempar AppException invalidCredentials (401)
+/// bila akun atau password salah, tooManyRequests (429)
+/// bila terlalu banyak percobaan.
   Future<AuthSession> login({
     required String identifier,
     required String password,
